@@ -7,6 +7,16 @@ nahrazen časovým plánovačem „míra naučení" (viz [`docs/ALGORITHM.md`](d
 
 ---
 
+## v108
+- **Chytřejší automatická záloha** (místo zálohy po každém slovíčku z v107):
+  - záloha po každém **N‑tém novém slovíčku** (výchozí 5; Nastavení → Automatická záloha:
+    Vypnuto / 1 / 3 / 5 / 10). Slovo, které už ve slovníku bylo, se nepočítá; jedno ＋ do více
+    slovníků = 1 slovo.
+  - záloha **při startu appky** – při prvním klepnutí po otevření, jen pokud se od poslední
+    zálohy něco změnilo (pokrok i slovíčka).
+  - každá záloha (automatická i ruční) vynuluje počítadlo; tlačítko ukazuje čekající slova,
+    např. „⬇ Záloha (3)".
+
 ## v107
 - **Automatická záloha po přidání slovíčka:** tlačítko **＋** v Překladači i **Uložit** v okně
   „Nové slovíčko" po uložení rovnou stáhne zálohu do složky Stažené (Android). Obsah je stejný

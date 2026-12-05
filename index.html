@@ -273,7 +273,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><h1>Slov<span>í</span>čka</h1><span class="tag" id="verTag">v107</span></div>
+  <div class="brand"><h1>Slov<span>í</span>čka</h1><span class="tag" id="verTag">v108</span></div>
   <div class="langbar" id="langbar"></div>
 </header>
 
@@ -473,7 +473,7 @@
       </ul>
 
       <h3>Záloha a obnovení</h3>
-      <p>Data jsou jen v prohlížeči – <b>pravidelně dělej Zálohu</b> (v záložce Slovíčka). Vznikne soubor, který si ulož (Disk, Soubory). Přes <b>Sync</b> (v záložce Slovíčka) ho kdykoli načteš zpět; slovíčka se chytře sloučí a nic se nepřepíše. <b>Automaticky:</b> po každém přidání slovíčka (＋ v Překladači nebo Uložit u Nového slovíčka) se záloha sama stáhne do složky Stažené jako <b>slov_RRRRMMDD_HH_NN.json</b> (NN = pořadí v dané hodině). Staré soubory můžeš časem smazat. <b>Pozor:</b> vymazání dat/historie prohlížeče data v appce smaže – přežije jen tvůj zálohovaný soubor.</p>
+      <p>Data jsou jen v prohlížeči – <b>pravidelně dělej Zálohu</b> (v záložce Slovíčka). Vznikne soubor, který si ulož (Disk, Soubory). Přes <b>Sync</b> (v záložce Slovíčka) ho kdykoli načteš zpět; slovíčka se chytře sloučí a nic se nepřepíše. <b>Automaticky:</b> po každém 5. novém slovíčku (＋ v Překladači nebo Uložit u Nového slovíčka; počet změníš v Nastavení) a při prvním klepnutí po spuštění appky (jen když je něco nového) se záloha sama stáhne do složky Stažené jako <b>slov_RRRRMMDD_HH_NN.json</b> (NN = pořadí v dané hodině). Staré soubory můžeš časem smazat. <b>Pozor:</b> vymazání dat/historie prohlížeče data v appce smaže – přežije jen tvůj zálohovaný soubor.</p>
 
       <h3>Import slovíček přes AI (z fotky i textu)</h3>
       <p>Zálohový soubor obsahuje skryté instrukce, díky kterým tě AI sama provede přidáním slovíček:</p>
@@ -527,6 +527,8 @@
 <script>
 /* ---------- Storage ---------- */
 const KEY='slovicka_v1';
+// stav zálohy zjištěný HNED při startu (před migracemi, které mohou volat save())
+const BK_NEED_AT_START=(+(localStorage.getItem(KEY+'_changed')||0)) > (+(localStorage.getItem(KEY+'_backup')||0));
 /* ---------- Languages ---------- */
 const LANGS={
   en:{name:'Angličtina',short:'EN',adj:'Anglicky',tts:'en-US',gt:'en'},
@@ -624,7 +626,8 @@ function updateBackupBanner(){
   const backup=+(localStorage.getItem(KEY+'_backup')||0);
   const need=(words.length>0 || sectionsReg.length>0) && changed>backup;
   const btn=document.getElementById('listBackupBtn');
-  if(btn){ btn.classList.toggle('need',need); btn.textContent = need ? '⬇ Záloha •' : '⬇ Záloha'; }
+  const pend=bkPending();
+  if(btn){ btn.classList.toggle('need',need||pend>0); btn.textContent = pend>0 ? '⬇ Záloha ('+pend+')' : (need ? '⬇ Záloha •' : '⬇ Záloha'); }
 }
 function markChanged(){ try{localStorage.setItem(KEY+'_changed',String(Date.now()));}catch(e){} updateBackupBanner(); }
 
@@ -697,7 +700,7 @@ function refreshLabels(){
   const lb=document.getElementById('ldB');if(lb)lb.textContent='Česky → '+L.adj;
   const ee=document.getElementById('editEnLabel');if(ee)ee.textContent=L.adj;
 }
-const APP_VER='v107';
+const APP_VER='v108';
 
 /* ---------- Translate engine: Google Translate (free gtx) only ---------- */
 let current=null; // {source,target,from,to}
@@ -914,7 +917,7 @@ function saveNewWord(){
   closeNewWord();
   renderList();
   toast(r==='reset' ? 'Slovíčko už bylo ve slovníku → nastaveno na Neumím' : 'Slovíčko přidáno');
-  if(r==='ok'||r==='reset') autoBackupAfterAdd();
+  if(r==='ok') noteNewWordAdded();
 }
 async function savePair(i){
   if(!current||!current.options)return;
@@ -925,11 +928,12 @@ async function savePair(i){
   const pron=(current.from==='cs' && i===0)?(current.pron||''):'';
   const targets=[...(optArm[i]||new Set())];
   if(!targets.length){toast('Vyber aspoň jeden slovník');return;}
-  const savedBefore=optSaved[i].size;
+  let addedNew=false;
   for(const L of targets){
     if(optSaved[i].has(L))continue;
     if(L===activeLang){
       const r=addEntry(activeLang,cs,foreign,opt.pos||'',pron,currentSaveSection); // existing exact pair → addEntry resets to Neumím
+      if(r==='ok') addedNew=true;
       if(r==='ok'||r==='dup'||r==='reset') optSaved[i].add(L);
     }else if(optExists[i] && optExists[i].has(L)){
       // už ve slovníku (shoda dle českého slova) → jen nastav na Neumím, nepřekládej znovu (nevytvářej duplikát)
@@ -942,13 +946,13 @@ async function savePair(i){
       try{
         const res=await smartTranslate(cs,'cs',LANGS[L].gt);
         const fw=(res.text||'').trim();
-        if(fw){ const rr=addEntry(L,cs,fw,'',res.pron||'',currentSaveSection); if(rr==='ok'||rr==='dup'||rr==='reset') optSaved[i].add(L); }
+        if(fw){ const rr=addEntry(L,cs,fw,'',res.pron||'',currentSaveSection); if(rr==='ok') addedNew=true; if(rr==='ok'||rr==='dup'||rr==='reset') optSaved[i].add(L); }
       }catch(e){/* network */}
     }
   }
   renderLangSquares(i);
   toast('Hotovo: '+([...optSaved[i]].map(l=>LANGS[l].short).join(' · ')||'—'));
-  if(optSaved[i].size>savedBefore) autoBackupAfterAdd();
+  if(addedNew) noteNewWordAdded();
 }
 let currentSaveSection='';
 function populateSaveSecSel(){
@@ -1103,8 +1107,11 @@ function delWord(id){words=words.filter(w=>w.id!==id);save();renderList();}
 function esc(s){return s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
 
 /* ---------- Backup: export (with location chooser) + two-way Sync ---------- */
+// počet NOVÝCH slovíček od poslední zálohy (jedno ＋ = 1, i když do více slovníků)
+function bkPending(){ return +(localStorage.getItem(KEY+'_bkpend')||0); }
 function markBackupDone(){
   localStorage.setItem(KEY+'_backup',String(Date.now()));
+  localStorage.setItem(KEY+'_bkpend','0');
   updateBackupBanner();
 }
 /* ---------- Pestré písmo při učení (náhodný font / velikost / barva) ---------- */
@@ -1244,13 +1251,35 @@ function downloadJson(json,fname){
     return true;
   }catch(e){ return false; }
 }
-// Automatická záloha po přidání slovíčka (tlačítka ＋ v Překladači a Uložit v Novém slovíčku)
-function autoBackupAfterAdd(){
-  if(!words.length) return;
+// Automatická záloha bez dotazu (stáhne do Stažené)
+function autoBackupNow(reason){
+  if(!words.length) return false;
   const fname=backupFileName();
-  if(downloadJson(backupJson(),fname)){ markBackupDone(); toast('Uloženo + záloha '+fname); }
-  else toast('Slovíčko uloženo, ale záloha se nepovedla – dej Zálohu');
+  if(downloadJson(backupJson(),fname)){ markBackupDone(); toast(reason+' – záloha '+fname); return true; }
+  toast('Automatická záloha se nepovedla – dej Zálohu'); return false;
 }
+// Voláno po přidání NOVÉHO slovíčka (＋ v Překladači, Uložit v Novém slovíčku). Každé N‑té → záloha.
+function noteNewWordAdded(){
+  const n=bkPending()+1;
+  try{ localStorage.setItem(KEY+'_bkpend',String(n)); }catch(e){}
+  updateBackupBanner();
+  const N=+settings.autoBkN||0;
+  if(N>0 && n>=N) autoBackupNow(n+'. nové slovíčko');
+}
+// Záloha při startu: při PRVNÍM klepnutí po otevření (stažení potřebuje akci uživatele),
+// jen pokud se od poslední zálohy něco změnilo (stav zjištěn před init migracemi).
+function armStartBackup(){
+  if(!BK_NEED_AT_START || !(+settings.autoBkN)) return;
+  const h=(e)=>{
+    document.removeEventListener('click',h,true);
+    if(e.target && e.target.closest && e.target.closest('#listBackupBtn')) return; // ruční Záloha si to udělá sama
+    autoBackupNow('Start');
+  };
+  document.addEventListener('click',h,true);
+}
+const BK_OPTS=[0,1,3,5,10];
+function cycleAutoBk(){ const i=BK_OPTS.indexOf(+settings.autoBkN||0); settings.autoBkN=BK_OPTS[(i+1)%BK_OPTS.length]; saveSettings(); updateAutoBkBtn(); }
+function updateAutoBkBtn(){ const b=document.getElementById('autoBkBtn'); if(b) b.textContent=(+settings.autoBkN)?('každé '+settings.autoBkN+'.'):'Vypnuto'; }
 async function exportWords(){
   if(!words.length){toast('Nejsou žádná slovíčka');return;}
   const fname=backupFileName();
@@ -1412,7 +1441,7 @@ let nReviews = (function(){ try{ return parseInt(localStorage.getItem(KEY+'_nrev
 function saveNRev(){ try{ localStorage.setItem(KEY+'_nrev',String(nReviews)); }catch(e){} }
 // Adjustable learning parameters (sliders in Nastavení)
 const PACE_BASE={gapNeumim:3,gapUmim:20}; // poměr, který „Spád" proporčně škáluje
-const SETTINGS_DEFAULTS={pace:100,gapNeumim:3,gapUmim:20,umimGrow:200,maxHard:2,workSet:8,retention:85,funFont:1,contNew:1,sectionSort:'alpha'};
+const SETTINGS_DEFAULTS={pace:100,gapNeumim:3,gapUmim:20,umimGrow:200,maxHard:2,workSet:8,retention:85,funFont:1,contNew:1,sectionSort:'alpha',autoBkN:5};
 const SETTING_DEFS=[
   {key:'workSet',label:'Pestrost rotace',desc:'Kolik různých slovíček se drží naráz v aktivním drilu (víc = pestřejší a náročnější)',min:4,max:24,step:1},
   {key:'retention',label:'Jak natvrdo to umět',desc:'Vyšší = kratší odstupy a jistější paměť (víc opakování); nižší = delší odstupy a lehčí zátěž velké sady',min:70,max:90,step:1,fmt:'pct'}
@@ -1819,8 +1848,8 @@ function renderSettings(){
       '</div>'+
     '</div>';
   const adv=SETTING_DEFS.map(advRow).join('');
-  document.getElementById('settingsList').innerHTML=adv+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Pestré písmo při učení</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Náhodný font, velikost a barva slovíčka – pomáhá zapamatování.</div></div>'+'<button class="btn ghost" id="funFontBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleFunFont()"></button></div>'+'<div style="padding:12px 0;border-top:1px solid var(--line);">'+'<button class="btn ghost" id="pronFillBtn" style="width:100%;margin:0;" onclick="backfillPron()">🔤 Doplnit chybějící výslovnosti</button>'+'<div style="font-size:13px;color:var(--ink-faint);margin-top:6px;">Stáhne IPA z anglického slovníku ke slovům, kde výslovnost chybí.</div></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Plynulý přísun nových slov</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Dokud jsou nenaučená slova, učení nekončí a nabízí další (víc opakování později).</div></div>'+'<button class="btn ghost" id="contNewBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleContNew()"></button></div>';
-  updateFunFontBtn(); updateContNewBtn();
+  document.getElementById('settingsList').innerHTML=adv+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Pestré písmo při učení</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Náhodný font, velikost a barva slovíčka – pomáhá zapamatování.</div></div>'+'<button class="btn ghost" id="funFontBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleFunFont()"></button></div>'+'<div style="padding:12px 0;border-top:1px solid var(--line);">'+'<button class="btn ghost" id="pronFillBtn" style="width:100%;margin:0;" onclick="backfillPron()">🔤 Doplnit chybějící výslovnosti</button>'+'<div style="font-size:13px;color:var(--ink-faint);margin-top:6px;">Stáhne IPA z anglického slovníku ke slovům, kde výslovnost chybí.</div></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Plynulý přísun nových slov</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Dokud jsou nenaučená slova, učení nekončí a nabízí další (víc opakování později).</div></div>'+'<button class="btn ghost" id="contNewBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleContNew()"></button></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Automatická záloha</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Stáhne zálohu do Stažené po každém N‑tém novém slovíčku a při startu appky (první klepnutí), pokud se od poslední zálohy něco změnilo.</div></div>'+'<button class="btn ghost" id="autoBkBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="cycleAutoBk()"></button></div>';
+  updateFunFontBtn(); updateContNewBtn(); updateAutoBkBtn();
   updateWeightInfo();
   updateSectionSortUI();
   renderSectionMgr();
@@ -1929,6 +1958,7 @@ if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }
 refreshLabels();renderList();updateBackupBanner();
 autoSaveInit();
+armStartBackup();
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) autoSaveWriteNow(); });
 document.getElementById('src').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();translateNow();}});
 
