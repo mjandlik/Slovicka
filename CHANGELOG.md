@@ -1,0 +1,64 @@
+# Changelog
+
+Historie verzí aplikace (`APP_VER` v `index.html`). Nejnovější nahoře.
+
+Datování odpovídá vývoji z 27.–28. 6. 2026. Starší počtový (count‑based) plánovač byl ve v95
+nahrazen časovým plánovačem „míra naučení" (viz [`docs/ALGORITHM.md`](docs/ALGORITHM.md)).
+
+---
+
+## v106
+- Posuvník **„Jak natvrdo to umět" (cílová retence)** rozšířen dolů na **70 %** (dříve 80–90 %).
+  Nižší retence = delší intervaly a méně opakování; užitečné s plynulým přísunem nových slov.
+  Výchozí hodnota zůstává 85 %.
+
+## v105
+- Tlačítka **edit (✎)** a **„nenabízet" (⊘)** na kartičce vrácena na původní velikost
+  (ve v103 se omylem zvětšila, protože sdílí třídu s tlačítkem výslovnosti).
+- Tlačítko **výslovnosti (🔊)** zmenšeno na 0,75× velikosti z v103 (vlastní pravidlo `#cardSay`).
+
+## v104
+- **Plynulý přísun nových slov** (přepínač, výchozí zapnuto): dokud existují nenaučená slova,
+  učení neskončí a místo „Hotovo" nabídne další nové slovo. Normální priorita zůstává; nové se
+  zavede, teprve když by session jinak skončila.
+
+## v103
+- Ikona **výslovnosti** na kartičce v učení 2× větší. (Vedlejší efekt: zvětšila i ✎ a ⊘ –
+  opraveno ve v105.)
+
+## v102
+- **Doplňování výslovnosti** (IPA z anglického slovníku dictionaryapi.dev, bez AI): tlačítko
+  „Doplnit chybějící výslovnosti" v Nastavení, plus automatické dohledání u nového slova a líně
+  při zobrazení kartičky. Cache + příznak u nenalezených (nezkouší dokola).
+
+## v101
+- Oprava **ztráty výslovnosti při synchronizaci**: merge ve větvi „novější vyhrává" přepisoval
+  celé slovo a mohl vymazat existující `pron`/`pos`, když je importovaný soubor neobsahoval.
+  Nově se výslovnost a slovní druh zachovají, pokud je import nemá.
+
+## v100
+- Kompaktnější hlavička záložky Slovíčka – tlačítka Záloha / Sync / Auto sloučena do jedné řady
+  malých tlačítek, menší „Nové slovíčko", těsnější okraje.
+
+## v99
+- **Pestré písmo** při učení: náhodný font / velikost / barva slova na kartičce (přepínač).
+- **Automatické ukládání** do pevného souboru přes File System Access API (handle uložený
+  v IndexedDB); na iOS nepodporováno → fallback na ruční zálohu.
+
+## v98
+- **Odstup mezi směry téhož slova** (`SESS_GAP = 5`): mezi oběma směry jednoho slova je teď
+  aspoň 5 jiných kartiček; u malé sady se odstup plynule zkrátí.
+
+## v97
+- **Příkladové fráze** přepsány na cache model: dohledají se jednou (Tatoeba → dictionaryapi),
+  uloží se ke slovu, u prázdných výsledků příznak; líné dohledání při otočení a při uložení.
+
+## v96
+- Oprava **re‑drilu po „Nevím"**: přidán strop `RELEARN = 30 s`. Bez něj silné slovo po Nevím
+  spadlo jen úměrně (×0,35) na minuty až hodiny a v session se nevrátilo. Učící fronta nově řadí
+  nejmenší `m` první, aby se čerstvě propadlá slova vracela přednostně.
+
+## v95
+- **Zapojen časový plánovač „míra naučení"** (nahradil starý count‑based). Jednorázová migrace
+  `strength/box → m/dueAt` s rozprostřením do ~2 dnů. Nastavení zúženo na **Pestrost rotace**
+  (`workSet`) a **Jak natvrdo to umět** (cílová retence).
