@@ -113,6 +113,7 @@ Vše lokálně v prohlížeči (`localStorage`), klíče pod prefixem `slovicka_
 | `slovicka_v1_sections`, `_secsel` | sekce a jejich výběr |
 | `slovicka_v1_nrev` | počítadlo zobrazení |
 | `slovicka_v1_backup`, `_changed` | sledování stavu zálohy |
+| `slovicka_v1_bkseq` | pořadí zálohy v rámci hodiny (`{h:"RRRRMMDD_HH", n}`) pro název `slov_RRRRMMDD_HH_NN.json` |
 
 Navíc **IndexedDB** (`slovicka-fs`) drží handle souboru pro automatické ukládání (File System
 Access API). Přenos mezi zařízeními: export/Sync JSON, nebo auto‑ukládání do sdíleného souboru.

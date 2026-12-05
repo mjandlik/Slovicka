@@ -22,8 +22,9 @@ Jeden samostatný soubor `index.html`, bez buildu a bez závislostí, hostovaný
   slovníku (dictionaryapi.dev), bez AI.
 - **Příkladové fráze** k cizím slovům (Tatoeba → dictionaryapi), cache + líné dohledání.
 - **Pestré písmo** při učení (náhodný font / velikost / barva) pro lepší zapamatování.
-- **Zálohy a synchronizace** přes JSON soubor (obousměrný merge) a **automatické ukládání**
-  do pevného souboru přes File System Access API.
+- **Zálohy a synchronizace** přes JSON soubor (obousměrný merge). Po každém přidání slovíčka se
+  záloha **sama stáhne** do Stažené (`slov_RRRRMMDD_HH_NN.json`). Na počítači navíc
+  **automatické ukládání** do pevného souboru přes File System Access API.
 - **PWA** – instalovatelná na mobil, běží i jako „appka".
 
 ---

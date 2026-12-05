@@ -7,6 +7,14 @@ nahrazen časovým plánovačem „míra naučení" (viz [`docs/ALGORITHM.md`](d
 
 ---
 
+## v107
+- **Automatická záloha po přidání slovíčka:** tlačítko **＋** v Překladači i **Uložit** v okně
+  „Nové slovíčko" po uložení rovnou stáhne zálohu do složky Stažené (Android). Obsah je stejný
+  jako u ruční Zálohy (včetně pokynů pro AI).
+- **Kratší název zálohy:** `slov_RRRRMMDD_HH_NN.json` (např. `slov_20261206_14_03.json`),
+  NN = pořadové číslo v rámci hodiny. Platí i pro ruční Zálohu (dříve
+  `slovicka-zaloha-RRRR-MM-DD_HH-MM.json`).
+
 ## v106
 - Posuvník **„Jak natvrdo to umět" (cílová retence)** rozšířen dolů na **70 %** (dříve 80–90 %).
   Nižší retence = delší intervaly a méně opakování; užitečné s plynulým přísunem nových slov.
