@@ -72,6 +72,7 @@ docs/
   ALGORITHM.md           specifikace plánovače (spaced repetition)
   ARCHITECTURE.md        stavba aplikace, moduly, datový model, perzistence
   TESTING.md             regresní testovací specifikace plánovače
+  SENTENCES.md           AI věty ke slovíčkům – generování a formát souboru
 ```
 
 ---
