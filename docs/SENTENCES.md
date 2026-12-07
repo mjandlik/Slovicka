@@ -79,8 +79,8 @@ Název: `slovicka_vety_RRRRMMDD.json` (UTF‑8, platný JSON).
 }
 ```
 
-- Párování se slovem v aplikaci: **`id`**; kontrolně `lang` + `foreign` + `cs`
-  (když `id` nesedí, aplikace má párovat podle těchto tří polí).
+- Párování se slovem v aplikaci: `id` + `lang` + `foreign` + `cs` (pole `foreign` a `cs`
+  kopírovat ze zálohy beze změny). Detail v §6.
 - Soubor obsahuje **jen věty**, ne celou zálohu – import nesmí měnit pokrok učení.
 
 ---
@@ -101,7 +101,9 @@ skriptem; věty píše Claude, skript jen skládá a kontroluje.
 
 **Import (`importSentences`)**
 - Sync rozpozná `type: "slovicka-vety"` a soubor **nesloučí jako zálohu** – jen připíše věty.
-- Párování: `id` (+ shodný `lang`), jinak `lang` + `foreign` + `cs` (bez ohledu na velikost písmen).
+- Párování (od v110): 1) `id` + shodné `lang`/`foreign`/`cs`, 2) shodné `lang` + `foreign` + `cs`
+  (bez ohledu na velikost písmen), 3) samotné `id`, jen když je v aplikaci jednoznačné.
+  Pozor: zálohy mohou obsahovat **duplicitní `id`** – proto se nepáruje jen podle `id`.
 - Věty se uloží do slova jako `aiExamples: [{f, cs, w, wcs, pron}]` (přepíší dřívější).
   Pokrok učení se nemění. Hlášení: kolik slov načteno / nenalezeno / vadných.
 - `aiExamples` jsou součástí zálohy a obousměrný merge (`mergeWords`) je zachovává.

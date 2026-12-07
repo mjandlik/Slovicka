@@ -7,6 +7,10 @@ nahrazen časovým plánovačem „míra naučení" (viz [`docs/ALGORITHM.md`](d
 
 ---
 
+## v110
+- Import AI vět: párování nejdřív podle `id` + slova, pak podle slova (`lang` + `foreign` + `cs`),
+  samotné `id` jen když je jednoznačné – zálohy mohou mít duplicitní `id`.
+
 ## v109
 - **AI věty při učení** (viz [`docs/SENTENCES.md`](docs/SENTENCES.md)):
   - Sync načte i soubor s větami (`slovicka_vety_….json`, `type: "slovicka-vety"`) – věty

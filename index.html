@@ -274,7 +274,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><h1>Slov<span>í</span>čka</h1><span class="tag" id="verTag">v109</span></div>
+  <div class="brand"><h1>Slov<span>í</span>čka</h1><span class="tag" id="verTag">v110</span></div>
   <div class="langbar" id="langbar"></div>
 </header>
 
@@ -701,7 +701,7 @@ function refreshLabels(){
   const lb=document.getElementById('ldB');if(lb)lb.textContent='Česky → '+L.adj;
   const ee=document.getElementById('editEnLabel');if(ee)ee.textContent=L.adj;
 }
-const APP_VER='v109';
+const APP_VER='v110';
 
 /* ---------- Translate engine: Google Translate (free gtx) only ---------- */
 let current=null; // {source,target,from,to}
@@ -1418,8 +1418,10 @@ function importSentences(data){
     if(!it||typeof it!=='object'){bad++;return;}
     const ex=cleanExamples(it.examples);
     if(!ex.length){bad++;return;}
-    let w=words.find(x=>x.id===it.id && (!it.lang||x.lang===it.lang));
-    if(!w) w=words.find(x=>x.lang===it.lang && low(x.foreign)===low(it.foreign) && low(x.cs)===low(it.cs));
+    const same=x=>x.lang===it.lang && low(x.foreign)===low(it.foreign) && low(x.cs)===low(it.cs);
+    // 1) id + shodné slovo, 2) shodné slovo (id může být duplicitní), 3) jen id (slovo mezitím přejmenované)
+    let w=words.find(x=>x.id===it.id && same(x)) || words.find(same)
+       || (words.filter(x=>x.id===it.id && (!it.lang||x.lang===it.lang)).length===1 ? words.find(x=>x.id===it.id) : null);
     if(!w){miss++;return;}
     w.aiExamples=ex; ok++;
   });
