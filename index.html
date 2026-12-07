@@ -184,6 +184,7 @@
   .flash .side-label{position:absolute;top:14px;left:0;right:0;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);}
   .flash .word{font-family:'Fraunces',serif;font-size:34px;font-weight:600;line-height:1.15;letter-spacing:-.5px;}
   .flash .word.anim{animation:cardin .22s ease;}
+  .flash .word.sent{font-size:24px;line-height:1.3;letter-spacing:0;}
   @keyframes cardin{from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:none;}}
   .flash .hint{margin-top:16px;font-size:13px;color:var(--ink-faint);}
   .flash .badge{position:absolute;top:14px;right:16px;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;}
@@ -273,7 +274,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><h1>Slov<span>í</span>čka</h1><span class="tag" id="verTag">v108</span></div>
+  <div class="brand"><h1>Slov<span>í</span>čka</h1><span class="tag" id="verTag">v109</span></div>
   <div class="langbar" id="langbar"></div>
 </header>
 
@@ -651,7 +652,7 @@ function speak(text,lang){
   setTimeout(()=>{try{if(synth.paused)synth.resume();}catch(e){}},150);
 }
 function speakOption(i){if(!current||!current.options)return;const o=current.options[i];if(!o)return;speak(o.word, current.from==='cs'?LANGS[activeLang].tts:'cs-CZ');}
-function speakCard(){const w=currentCard;if(w)speak(w.foreign, LANGS[w.lang].tts);}
+function speakCard(){const w=currentCard;if(w)speak(currentSent?currentSent.f:w.foreign, LANGS[w.lang].tts);}
 
 /* ---------- Direction & language switching ---------- */
 let from='cs',to='en'; // 'to' is kept in sync with activeLang
@@ -700,7 +701,7 @@ function refreshLabels(){
   const lb=document.getElementById('ldB');if(lb)lb.textContent='Česky → '+L.adj;
   const ee=document.getElementById('editEnLabel');if(ee)ee.textContent=L.adj;
 }
-const APP_VER='v108';
+const APP_VER='v109';
 
 /* ---------- Translate engine: Google Translate (free gtx) only ---------- */
 let current=null; // {source,target,from,to}
@@ -1048,7 +1049,7 @@ function openWordInCards(id){
   document.body.classList.add('learn-locked');
   renderLearnStavBar();
   renderSecBar('learnSecBar',learnSectionSel,'learn');
-  currentCard=w;currentWasDue = nReviews >= (dst(w,currentDir).nextAt||0);showCard();
+  currentCard=w;currentSent=null;currentWasDue = nReviews >= (dst(w,currentDir).nextAt||0);showCard();
 }
 let editSections=[];
 function renderEditSecChips(){
@@ -1121,7 +1122,7 @@ function styleCardWord(){
   if(!settings.funFont){ el.style.fontFamily=''; el.style.fontSize=''; el.style.color=''; el.style.fontStyle=''; return; }
   const R=(a,b)=>a+Math.random()*(b-a);
   const len=(el.textContent||'').length;
-  const size = len>24 ? R(22,28) : (len>14 ? R(26,34) : R(30,46));
+  const size = el.classList.contains('sent') ? (len>50 ? R(19,23) : R(21,27)) : (len>24 ? R(22,28) : (len>14 ? R(26,34) : R(30,46)));
   el.style.fontFamily=FUN_FONTS[Math.floor(Math.random()*FUN_FONTS.length)];
   el.style.fontSize=Math.round(size)+'px';
   // tmavé téma → světlé, dobře čitelné barvy
@@ -1130,6 +1131,10 @@ function styleCardWord(){
 }
 function toggleFunFont(){ settings.funFont=settings.funFont?0:1; saveSettings(); updateFunFontBtn(); styleCardWord(); }
 function updateFunFontBtn(){ const b=document.getElementById('funFontBtn'); if(b) b.textContent=settings.funFont?'Zapnuto':'Vypnuto'; }
+function toggleSentOn(){ settings.sentOn=settings.sentOn?0:1; saveSettings(); updateSentBtns(); }
+const SENT_PCTS=[25,50,75,100];
+function cycleSentPct(){ const i=SENT_PCTS.indexOf(+settings.sentPct||50); settings.sentPct=SENT_PCTS[(i+1)%SENT_PCTS.length]; saveSettings(); updateSentBtns(); }
+function updateSentBtns(){ const a=document.getElementById('sentOnBtn'); if(a) a.textContent=settings.sentOn?'Zapnuto':'Vypnuto'; const b=document.getElementById('sentPctBtn'); if(b) b.textContent=(+settings.sentPct||50)+' %'; }
 function toggleContNew(){ settings.contNew=settings.contNew?0:1; saveSettings(); updateContNewBtn(); }
 function updateContNewBtn(){ const b=document.getElementById('contNewBtn'); if(b) b.textContent=settings.contNew?'Zapnuto':'Vypnuto'; }
 
@@ -1354,8 +1359,10 @@ function mergeWords(incoming){
       nextAt: (typeof it.nextAt==='number' && it.nextAt>=0)?it.nextAt:0,
       seenAt: (typeof it.seenAt==='number' && it.seenAt>=0)?it.seenAt:0,
       dir: (it.dir && typeof it.dir==='object')?it.dir:undefined,
-      sections:Array.isArray(it.sections)?it.sections.map(String):[]
+      sections:Array.isArray(it.sections)?it.sections.map(String):[],
+      aiExamples:cleanExamples(it.aiExamples)
     };
+    if(!norm.aiExamples.length) delete norm.aiExamples;
     migrateWord(norm);  // zajistí dir.cs/dir.fw (z importu nebo ze starých polí)
     const unionSecs=(a,b)=>{const out=[...(a||[])];(b||[]).forEach(n=>{if(!out.some(x=>String(x).toLowerCase()===String(n).toLowerCase()))out.push(n);});return out;};
     const k=keyOf(norm);
@@ -1369,9 +1376,11 @@ function mergeWords(incoming){
       const curLR=Math.max(dst(cur,'cs').lastReviewed||0, dst(cur,'fw').lastReviewed||0);
       if(newLR > curLR){
         map.set(k,{...norm, id:cur.id, added:Math.min(cur.added||norm.added, norm.added||cur.added), sections:secs,
-          pron:(norm.pron||cur.pron||''), pos:(norm.pos||cur.pos||'')});  // zachovej výslovnost/slovní druh, když je import nemá
+          pron:(norm.pron||cur.pron||''), pos:(norm.pos||cur.pos||''), aiExamples:(norm.aiExamples||cur.aiExamples)});
+        if(!map.get(k).aiExamples) delete map.get(k).aiExamples;  // zachovej výslovnost/slovní druh, když je import nemá
       }else{
         cur.sections=secs;
+        if(!(cur.aiExamples&&cur.aiExamples.length) && norm.aiExamples) cur.aiExamples=norm.aiExamples;
         if(grew && dst(norm,'cs').box===1){ DIRS.forEach(dr=>{const s=dst(cur,dr);s.box=1;s.strength=0;s.nextAt=0;}); } // re-import do nové sekce → zpět na Neumím
       }
     }
@@ -1394,6 +1403,45 @@ function applyIncomingSettings(s){
   if(changed){ saveSettings(); if(!document.getElementById('view-settings').classList.contains('hidden')) renderSettings(); }
   return changed;
 }
+/* ---------- AI věty (docs/SENTENCES.md) ---------- */
+function cleanExamples(a){
+  if(!Array.isArray(a)) return [];
+  return a.filter(e=>e&&typeof e==='object'&&String(e.f||'').trim()&&String(e.cs||'').trim())
+          .map(e=>({f:String(e.f).trim(), cs:String(e.cs).trim(), w:String(e.w||''), wcs:String(e.wcs||''), pron:String(e.pron||'')}));
+}
+function importSentences(data){
+  const items=Array.isArray(data.items)?data.items:[];
+  if(!items.length){ toast('V souboru nejsou žádné věty.'); return; }
+  const low=x=>String(x||'').trim().toLowerCase();
+  let ok=0, miss=0, bad=0;
+  items.forEach(it=>{
+    if(!it||typeof it!=='object'){bad++;return;}
+    const ex=cleanExamples(it.examples);
+    if(!ex.length){bad++;return;}
+    let w=words.find(x=>x.id===it.id && (!it.lang||x.lang===it.lang));
+    if(!w) w=words.find(x=>x.lang===it.lang && low(x.foreign)===low(it.foreign) && low(x.cs)===low(it.cs));
+    if(!w){miss++;return;}
+    w.aiExamples=ex; ok++;
+  });
+  if(ok) save();
+  let msg='Věty načteny ke '+ok+' slovům';
+  if(miss) msg+=' • '+miss+' slov nenalezeno';
+  if(bad) msg+=' • '+bad+' vadných';
+  toast(msg+'.');
+}
+let currentSent=null;            // AI věta zobrazená místo slovíčka (null = karta slovíčka)
+const lastSentIdx={};            // id slova → index naposledy ukázané věty
+function vimCount(st){ return (st.history||[]).filter(h=>h&&h.b==='v').length; }
+function chooseSentence(w,dir){
+  if(!settings.sentOn) return null;
+  const ex=w.aiExamples; if(!Array.isArray(ex)||!ex.length) return null;
+  const st=dst(w,dir); if(vimCount(st)<2) return null;
+  if(Math.random()*100 >= (+settings.sentPct||50)) return null;
+  let i=Math.floor(Math.random()*ex.length);
+  if(ex.length>1 && i===lastSentIdx[w.id]) i=(i+1+Math.floor(Math.random()*(ex.length-1)))%ex.length;
+  lastSentIdx[w.id]=i;
+  return ex[i];
+}
 function syncWords(ev){
   const file=ev.target.files&&ev.target.files[0];
   ev.target.value='';
@@ -1405,6 +1453,7 @@ function syncWords(ev){
     catch(e){ toast('Soubor není platný JSON – AI nejspíš porušila formát. Nech ho vygenerovat znovu.'); return; }
     try{
       let arr=null, incomingSettings=null;
+      if(data && data.type==='slovicka-vety'){ importSentences(data); return; }
       if(Array.isArray(data)){ arr=data; }                                   // old format: bare list
       else if(data && Array.isArray(data.words)){ arr=data.words; incomingSettings=data.settings||null; } // new format
       else { toast('Tohle nevypadá jako záloha Slovíček (chybí pole „words").'); return; }
@@ -1441,7 +1490,7 @@ let nReviews = (function(){ try{ return parseInt(localStorage.getItem(KEY+'_nrev
 function saveNRev(){ try{ localStorage.setItem(KEY+'_nrev',String(nReviews)); }catch(e){} }
 // Adjustable learning parameters (sliders in Nastavení)
 const PACE_BASE={gapNeumim:3,gapUmim:20}; // poměr, který „Spád" proporčně škáluje
-const SETTINGS_DEFAULTS={pace:100,gapNeumim:3,gapUmim:20,umimGrow:200,maxHard:2,workSet:8,retention:85,funFont:1,contNew:1,sectionSort:'alpha',autoBkN:5};
+const SETTINGS_DEFAULTS={pace:100,gapNeumim:3,gapUmim:20,umimGrow:200,maxHard:2,workSet:8,retention:85,funFont:1,contNew:1,sectionSort:'alpha',autoBkN:5,sentOn:1,sentPct:50};
 const SETTING_DEFS=[
   {key:'workSet',label:'Pestrost rotace',desc:'Kolik různých slovíček se drží naráz v aktivním drilu (víc = pestřejší a náročnější)',min:4,max:24,step:1},
   {key:'retention',label:'Jak natvrdo to umět',desc:'Vyšší = kratší odstupy a jistější paměť (víc opakování); nižší = delší odstupy a lehčí zátěž velké sady',min:70,max:90,step:1,fmt:'pct'}
@@ -1464,8 +1513,10 @@ function updateNextDueInfo(){
   const el=document.getElementById('nextDueText');
   if(el) el.textContent='Pro tenhle jazyk (a vybranou sekci) tu nejsou žádná slovíčka k procvičení.';
 }
-function frontSide(w){return currentDir==='cs'?{label:'Česky',word:w.cs}:{label:LANGS[w.lang].adj,word:w.foreign};}
-function backSide(w){return currentDir==='cs'?{label:LANGS[w.lang].adj,word:w.foreign}:{label:'Česky',word:w.cs};}
+function frontSide(w){ if(currentSent) return currentDir==='cs'?{label:'Česky · věta',word:currentSent.cs}:{label:LANGS[w.lang].adj+' · věta',word:currentSent.f};
+  return currentDir==='cs'?{label:'Česky',word:w.cs}:{label:LANGS[w.lang].adj,word:w.foreign};}
+function backSide(w){ if(currentSent) return currentDir==='cs'?{label:LANGS[w.lang].adj+' · věta',word:currentSent.f}:{label:'Česky · věta',word:currentSent.cs};
+  return currentDir==='cs'?{label:LANGS[w.lang].adj,word:w.foreign}:{label:'Česky',word:w.cs};}
 function setLearnDir(d){
   learnDir=d;
   document.getElementById('ldA').classList.toggle('on',d==='fw');
@@ -1590,6 +1641,7 @@ function nextCard(){
   if(!pick){currentCard=null;return false;}
   const wasNew=!schSeen(pick.st);
   currentCard=pick.w; currentDir=pick.dir;
+  currentSent=chooseSentence(pick.w,pick.dir);
   nReviews++; saveNRev();
   dirShown[currentDir]=(dirShown[currentDir]||0)+1;
   sessDone++; sessSinceNew = wasNew ? 0 : sessSinceNew+1;
@@ -1598,7 +1650,7 @@ function nextCard(){
 }
 function startLearn(forceAll){
   sessionAll=!!forceAll;
-  reviewedThisSession=0;hardStreak=0;currentCard=null;flipped=false;activeIds=new Set();dirShown={cs:0,fw:0};sessDone=0;sessSinceNew=0;recentWids=[];
+  reviewedThisSession=0;hardStreak=0;currentCard=null;currentSent=null;flipped=false;activeIds=new Set();dirShown={cs:0,fw:0};sessDone=0;sessSinceNew=0;recentWids=[];
   renderLearnStavBar();
   renderSecBar('learnSecBar',learnSectionSel,'learn');
   const noWords=words.length===0;
@@ -1628,7 +1680,8 @@ function showCard(){
   document.getElementById('learnProgress').textContent='Procvičeno: '+reviewedThisSession;
   document.getElementById('cardSide').textContent=front.label;
   document.getElementById('cardWord').textContent=front.word;
-  document.getElementById('cardPos').textContent = w.pos ? posLabel(w.pos) : '';
+  document.getElementById('cardWord').classList.toggle('sent',!!currentSent);
+  document.getElementById('cardPos').textContent = (w.pos && !currentSent) ? posLabel(w.pos) : '';
   const csEl=document.getElementById('cardSections');
   if(csEl) csEl.innerHTML=(w.sections&&w.sections.length)? w.sections.map(n=>'<span class="csec">'+esc(n)+'</span>').join('') : '';
   animWord();
@@ -1668,9 +1721,10 @@ function flipCard(){
 function showingForeign(){return currentCard && (((currentDir==='fw')&&!flipped)||((currentDir==='cs')&&flipped));}
 function renderCardPron(){
   const el=document.getElementById('cardPron');if(!el)return;
-  const p=showingForeign()?currentCard.pron:'';
+  const p=showingForeign()?(currentSent?currentSent.pron:currentCard.pron):'';
   if(!p){
     el.classList.add('hidden');el.innerHTML='';
+    if(currentSent) return;
     if(showingForeign() && currentCard && !currentCard.pronTried)
       ensurePron(currentCard).then(()=>{ if(currentCard && showingForeign() && currentCard.pron) renderCardPron(); });
     return;
@@ -1848,8 +1902,8 @@ function renderSettings(){
       '</div>'+
     '</div>';
   const adv=SETTING_DEFS.map(advRow).join('');
-  document.getElementById('settingsList').innerHTML=adv+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Pestré písmo při učení</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Náhodný font, velikost a barva slovíčka – pomáhá zapamatování.</div></div>'+'<button class="btn ghost" id="funFontBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleFunFont()"></button></div>'+'<div style="padding:12px 0;border-top:1px solid var(--line);">'+'<button class="btn ghost" id="pronFillBtn" style="width:100%;margin:0;" onclick="backfillPron()">🔤 Doplnit chybějící výslovnosti</button>'+'<div style="font-size:13px;color:var(--ink-faint);margin-top:6px;">Stáhne IPA z anglického slovníku ke slovům, kde výslovnost chybí.</div></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Plynulý přísun nových slov</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Dokud jsou nenaučená slova, učení nekončí a nabízí další (víc opakování později).</div></div>'+'<button class="btn ghost" id="contNewBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleContNew()"></button></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Automatická záloha</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Stáhne zálohu do Stažené po každém N‑tém novém slovíčku a při startu appky (první klepnutí), pokud se od poslední zálohy něco změnilo.</div></div>'+'<button class="btn ghost" id="autoBkBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="cycleAutoBk()"></button></div>';
-  updateFunFontBtn(); updateContNewBtn(); updateAutoBkBtn();
+  document.getElementById('settingsList').innerHTML=adv+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Pestré písmo při učení</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Náhodný font, velikost a barva slovíčka – pomáhá zapamatování.</div></div>'+'<button class="btn ghost" id="funFontBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleFunFont()"></button></div>'+'<div style="padding:12px 0;border-top:1px solid var(--line);">'+'<button class="btn ghost" id="pronFillBtn" style="width:100%;margin:0;" onclick="backfillPron()">🔤 Doplnit chybějící výslovnosti</button>'+'<div style="font-size:13px;color:var(--ink-faint);margin-top:6px;">Stáhne IPA z anglického slovníku ke slovům, kde výslovnost chybí.</div></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Plynulý přísun nových slov</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Dokud jsou nenaučená slova, učení nekončí a nabízí další (víc opakování později).</div></div>'+'<button class="btn ghost" id="contNewBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleContNew()"></button></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Automatická záloha</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Stáhne zálohu do Stažené po každém N‑tém novém slovíčku a při startu appky (první klepnutí), pokud se od poslední zálohy něco změnilo.</div></div>'+'<button class="btn ghost" id="autoBkBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="cycleAutoBk()"></button></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Věty při učení</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Místo slovíčka občas ukáže AI větu s ním (cizí ↔ česká). Až po 2× Vím u dané karty. Hodnocení se počítá slovíčku.</div></div>'+'<button class="btn ghost" id="sentOnBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="toggleSentOn()"></button></div>'+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);">'+'<div style="flex:1;"><div style="font-weight:600;">Jak často věta</div>'+'<div style="font-size:13px;color:var(--ink-faint);">Podíl karet, kde se místo slovíčka ukáže věta (u slov, která věty mají).</div></div>'+'<button class="btn ghost" id="sentPctBtn" style="flex:0 0 auto;min-width:84px;margin:0;" onclick="cycleSentPct()"></button></div>';
+  updateFunFontBtn(); updateContNewBtn(); updateAutoBkBtn(); updateSentBtns();
   updateWeightInfo();
   updateSectionSortUI();
   renderSectionMgr();

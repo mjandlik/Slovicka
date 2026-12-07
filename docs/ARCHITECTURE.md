@@ -50,6 +50,7 @@ každé změně zvýšit společně.
 | **Save word** | uložení přeloženého slova do zvolené sekce (`addEntry`, `addWord`) |
 | **Word list** | seznam slov, filtry podle fáze, značky 🔊 / ⊘ / ✕ |
 | **Backup: export + Sync** | export JSON (s výběrem umístění) a obousměrný merge (`mergeWords`) |
+| **AI věty** | import souboru s větami (`importSentences`), výběr věty pro kartu (`chooseSentence`), viz `SENTENCES.md` |
 | **Pestré písmo** | náhodný font/velikost/barva slova při učení |
 | **Automatické ukládání** | File System Access API + handle v IndexedDB (`slovicka-fs`) |
 | **Doplnění výslovnosti** | IPA z dictionaryapi.dev (`ensurePron`, `backfillPron`), bez AI |
@@ -74,6 +75,7 @@ každé změně zvýšit společně.
   added, due,          // časy (ms)
   sections: [...],     // názvy sekcí/unitů
   ex, exState, exTry,  // cache příkladových frází
+  aiExamples: [{f, cs, w, wcs, pron}],  // AI věty (volitelné, viz SENTENCES.md)
   pronTried, pronTry,  // příznaky doplňování výslovnosti
   dir: { cs:{…}, fw:{…} }   // dva nezávislé směry (jednotka plánování)
 }
@@ -97,7 +99,7 @@ každé změně zvýšit společně.
 ### Nastavení (`settings`)
 Výchozí hodnoty v `SETTINGS_DEFAULTS`. Aktivní posuvníky/přepínače: `workSet` (Pestrost rotace),
 `retention` (Jak natvrdo to umět, 70–90 %), `funFont` (pestré písmo), `contNew` (plynulý přísun
-nových slov), `sectionSort`. Ostatní pole jsou starší/rezervní.
+nových slov), `sectionSort`, `sentOn` (věty při učení), `sentPct` (jak často věta, %). Ostatní pole jsou starší/rezervní.
 
 ---
 

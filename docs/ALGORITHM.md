@@ -42,6 +42,9 @@ Stav každé karty:
 
 Pozn.: stará „síla" (strength 0–4) se používá jen jednorázově při **migraci** (§11).
 
+Pozn. (app v109): **AI věty** plánovač nemění. Vybraná karta se jen může zobrazit jako věta
+místo slovíčka; hodnocení jde do stejné karty. Podrobně [`SENTENCES.md`](SENTENCES.md) §6.
+
 ---
 
 ## 3. Jádro: míra naučení a retrievabilita

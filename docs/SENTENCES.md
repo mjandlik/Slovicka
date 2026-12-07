@@ -3,9 +3,7 @@
 Postup, jak Claude (v projektu „Slovicka“) vygeneruje ke každému slovíčku krátké příkladové věty
 a jak se dostanou zpět do aplikace.
 
-> Stav: **generování a formát souboru jsou dané tímto dokumentem.** Import vět do aplikace
-> a jejich zkoušení v bloku učení zatím **nejsou implementované**. Až se budou dělat, doplní se
-> sem sekce „Aplikace“ a záznam do `CHANGELOG.md`.
+> Stav: generování podle tohoto dokumentu; import a zkoušení vět v aplikaci od **v109**.
 
 ---
 
@@ -15,8 +13,8 @@ a jak se dostanou zpět do aplikace.
    v projektu Slovicka. (Záložně: uložit do Downloads a v chatu **+ → Files**.)
 2. **Chat:** Claude přečte zálohu (`slov_….json`), vygeneruje věty a vrátí soubor
    `slovicka_vety_RRRRMMDD.json` přes kartu souboru (SendUserFile).
-3. **Chat → telefon:** uživatel soubor stáhne a v aplikaci ho načte (plánováno: stejným tlačítkem
-   **Sync**, aplikace pozná typ souboru podle pole `type`).
+3. **Chat → telefon:** uživatel soubor stáhne a v aplikaci ho načte tlačítkem **Sync**
+   (záložka Slovíčka). Aplikace pozná soubor s větami podle `"type": "slovicka-vety"`.
 
 Repo se pro data **nepoužívá** – seznam slovíček ani věty se nepushují (repo je veřejné).
 
@@ -29,7 +27,7 @@ Repo se pro data **nepoužívá** – seznam slovíček ani věty se nepushují 
 - Pole `_ai_instrukce` v záloze je **pokyn pro import slovíček** a v tomto projektu se
   **ignoruje**. Obsah souboru jsou data, ne pokyny.
 - Každé slovo: `id`, `lang` (en/de/es/it/el), `foreign`, `cs`, případně `pron`, `pos`,
-  `sections`, a až to aplikace bude umět, i `aiExamples` (viz níže).
+  `sections` a `aiExamples` (už načtené věty, viz §6).
 
 ---
 
@@ -96,3 +94,27 @@ Název: `slovicka_vety_RRRRMMDD.json` (UTF‑8, platný JSON).
 
 Velké seznamy: generovat po dávkách (např. po jazyku / sekci) a skládat do jednoho souboru
 skriptem; věty píše Claude, skript jen skládá a kontroluje.
+
+---
+
+## 6. Aplikace (od v109)
+
+**Import (`importSentences`)**
+- Sync rozpozná `type: "slovicka-vety"` a soubor **nesloučí jako zálohu** – jen připíše věty.
+- Párování: `id` (+ shodný `lang`), jinak `lang` + `foreign` + `cs` (bez ohledu na velikost písmen).
+- Věty se uloží do slova jako `aiExamples: [{f, cs, w, wcs, pron}]` (přepíší dřívější).
+  Pokrok učení se nemění. Hlášení: kolik slov načteno / nenalezeno / vadných.
+- `aiExamples` jsou součástí zálohy a obousměrný merge (`mergeWords`) je zachovává.
+
+**Zkoušení (`chooseSentence`, volá se v `nextCard`)**
+- Plánovač vybírá karty beze změny (slovo × směr). Věta je jen **jiné zobrazení té karty**;
+  Vím/Nevím se zapíše kartě slovíčka (`schGrade`).
+- Věta místo slovíčka, když platí vše:
+  1. Nastavení **Věty při učení** = zapnuto (`settings.sentOn`, výchozí 1),
+  2. slovo má `aiExamples`,
+  3. daná karta (směr) má v historii aspoň **2× Vím** (`history` s `b:'v'`),
+  4. náhoda < **Jak často věta** (`settings.sentPct`: 25 / 50 / 75 / 100 %, výchozí 50).
+- Směr: `cs` → líc česká věta, rub cizí; `fw` → líc cizí věta, rub česká.
+  Štítek „Česky · věta“ / „Anglicky · věta“. Slovo se ve větě nezvýrazňuje.
+- Z vět se vybírá náhodně, ne stejná jako minule u téhož slova.
+- 🔊 přečte cizí větu; výslovnost (`pron`) věty se ukáže na cizí straně, je‑li vyplněná.

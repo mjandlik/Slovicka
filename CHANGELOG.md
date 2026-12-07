@@ -7,6 +7,15 @@ nahrazen časovým plánovačem „míra naučení" (viz [`docs/ALGORITHM.md`](d
 
 ---
 
+## v109
+- **AI věty při učení** (viz [`docs/SENTENCES.md`](docs/SENTENCES.md)):
+  - Sync načte i soubor s větami (`slovicka_vety_….json`, `type: "slovicka-vety"`) – věty
+    se připíšou ke slovům (`aiExamples`), pokrok se nemění.
+  - Po 2× Vím u karty se místo slovíčka občas ukáže věta (cizí ↔ česká); Vím/Nevím se počítá
+    slovíčku, plánovač beze změny.
+  - Nastavení: **Věty při učení** (zap/vyp) a **Jak často věta** (25/50/75/100 %, výchozí 50 %).
+  - Merge zálohy zachovává `aiExamples`.
+
 ## v108
 - **Chytřejší automatická záloha** (místo zálohy po každém slovíčku z v107):
   - záloha po každém **N‑tém novém slovíčku** (výchozí 5; Nastavení → Automatická záloha:
